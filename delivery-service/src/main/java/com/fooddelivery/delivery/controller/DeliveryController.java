@@ -59,6 +59,13 @@ public class DeliveryController {
         return ResponseEntity.ok(response);
     }
 
+    @GetMapping("/{id}/details")
+    public ResponseEntity<DeliveryResponse> getDeliveryById(@PathVariable Long id) {
+        log.info("Get delivery by id: {}", id);
+        DeliveryResponse response = deliveryService.getDeliveryById(id);
+        return ResponseEntity.ok(response);
+    }
+
     @GetMapping("/order/{orderId}")
     public ResponseEntity<DeliveryResponse> getDeliveryByOrderId(@PathVariable Long orderId) {
         log.info("Get delivery for order: {}", orderId);

@@ -34,6 +34,18 @@ public class Delivery {
     @Column(name = "delivery_address")
     private String deliveryAddress;
 
+    @Column(name = "restaurant_latitude")
+    private Double restaurantLatitude;
+
+    @Column(name = "restaurant_longitude")
+    private Double restaurantLongitude;
+
+    @Column(name = "customer_latitude")
+    private Double customerLatitude;
+
+    @Column(name = "customer_longitude")
+    private Double customerLongitude;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private DeliveryStatus status;

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { toast } from 'react-toastify';
 import { deliveryAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import DeliveryMap from '../components/DeliveryMap';
 
 const DeliveryDashboard = () => {
   const { user } = useAuth();
@@ -9,6 +10,7 @@ const DeliveryDashboard = () => {
   const [availableDeliveries, setAvailableDeliveries] = useState([]);
   const [myDeliveries, setMyDeliveries] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [mapDelivery, setMapDelivery] = useState(null);
 
   useEffect(() => {
     fetchDeliveries();
@@ -85,6 +87,12 @@ const DeliveryDashboard = () => {
         </button>
       </div>
 
+      {mapDelivery && (
+        <div className="mb-6">
+          <DeliveryMap delivery={mapDelivery} onClose={() => setMapDelivery(null)} />
+        </div>
+      )}
+
       {loading ? (
         <div className="text-center py-10">Loading...</div>
       ) : (
@@ -101,7 +109,7 @@ const DeliveryDashboard = () => {
                   {availableDeliveries.map((delivery) => (
                     <div key={delivery.id} className="border rounded-lg p-4">
                       <div className="flex justify-between items-start">
-                        <div>
+                      <div>
                           <h3 className="font-semibold">Delivery #{delivery.id}</h3>
                           <p className="text-gray-600 text-sm">Order #{delivery.orderId}</p>
                           <p className="text-gray-500 text-sm mt-2">
@@ -111,12 +119,20 @@ const DeliveryDashboard = () => {
                             <strong>Deliver to:</strong> {delivery.deliveryAddress}
                           </p>
                         </div>
-                        <button
-                          onClick={() => handleAcceptDelivery(delivery.id)}
-                          className="btn-primary"
-                        >
-                          Accept
-                        </button>
+                        <div className="flex gap-2">
+                          <button
+                            onClick={() => setMapDelivery(delivery)}
+                            className="px-3 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 text-sm"
+                          >
+                            View Map
+                          </button>
+                          <button
+                            onClick={() => handleAcceptDelivery(delivery.id)}
+                            className="btn-primary"
+                          >
+                            Accept
+                          </button>
+                        </div>
                       </div>
                     </div>
                   ))}
@@ -156,6 +172,12 @@ const DeliveryDashboard = () => {
                       </div>
 
                       <div className="flex gap-2">
+                        <button
+                          onClick={() => setMapDelivery(delivery)}
+                          className="px-3 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 text-sm"
+                        >
+                          View Map
+                        </button>
                         {delivery.status === 'ASSIGNED' && (
                           <button
                             onClick={() => handleUpdateStatus(delivery.id, 'PICKED_UP')}

@@ -38,6 +38,10 @@ public class DeliveryService {
                 .orderId(request.getOrderId())
                 .restaurantId(request.getRestaurantId())
                 .deliveryAddress(request.getDeliveryAddress())
+                .restaurantLatitude(request.getRestaurantLatitude())
+                .restaurantLongitude(request.getRestaurantLongitude())
+                .customerLatitude(request.getCustomerLatitude())
+                .customerLongitude(request.getCustomerLongitude())
                 .status(DeliveryStatus.PENDING)
                 .estimatedDeliveryTime(LocalDateTime.now().plusMinutes(45))
                 .build();
@@ -71,6 +75,13 @@ public class DeliveryService {
 
         if (status == DeliveryStatus.PICKED_UP) {
             delivery.setPickupTime(LocalDateTime.now());
+            // Sync order status to OUT_FOR_DELIVERY
+            try {
+                orderServiceClient.updateOrderStatus(delivery.getOrderId(), "OUT_FOR_DELIVERY");
+                log.info("Order {} status updated to OUT_FOR_DELIVERY", delivery.getOrderId());
+            } catch (Exception e) {
+                log.error("Failed to update order {} status to OUT_FOR_DELIVERY: {}", delivery.getOrderId(), e.getMessage());
+            }
         } else if (status == DeliveryStatus.DELIVERED) {
             delivery.setDeliveryTime(LocalDateTime.now());
             
@@ -103,6 +114,14 @@ public class DeliveryService {
                 deliveryAgentRepository.findById(delivery.getAgentId()).orElse(null) : null;
 
         return mapToResponse(updatedDelivery, agent);
+    }
+
+    public DeliveryResponse getDeliveryById(Long deliveryId) {
+        Delivery delivery = deliveryRepository.findById(deliveryId)
+                .orElseThrow(() -> new DeliveryNotFoundException("Delivery not found with id: " + deliveryId));
+        DeliveryAgent agent = delivery.getAgentId() != null ?
+                deliveryAgentRepository.findById(delivery.getAgentId()).orElse(null) : null;
+        return mapToResponse(delivery, agent);
     }
 
     public DeliveryResponse getDeliveryByOrderId(Long orderId) {
@@ -196,6 +215,10 @@ public class DeliveryService {
                 .agentName(agent != null ? agent.getName() : null)
                 .restaurantId(delivery.getRestaurantId())
                 .deliveryAddress(delivery.getDeliveryAddress())
+                .restaurantLatitude(delivery.getRestaurantLatitude())
+                .restaurantLongitude(delivery.getRestaurantLongitude())
+                .customerLatitude(delivery.getCustomerLatitude())
+                .customerLongitude(delivery.getCustomerLongitude())
                 .status(delivery.getStatus().name())
                 .pickupTime(delivery.getPickupTime())
                 .deliveryTime(delivery.getDeliveryTime())

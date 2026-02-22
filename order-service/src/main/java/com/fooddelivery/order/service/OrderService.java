@@ -107,42 +107,53 @@ public class OrderService {
                 .collect(Collectors.toList());
     }
 
+    public List<OrderResponse> getOrdersByRestaurantId(Long restaurantId) {
+        return orderRepository.findByRestaurantId(restaurantId).stream()
+                .map(this::mapToResponse)
+                .collect(Collectors.toList());
+    }
+
     @Transactional
     public OrderResponse confirmOrder(Long orderId) {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new OrderNotFoundException("Order not found with id: " + orderId));
 
         if (order.getStatus() != OrderStatus.CREATED) {
-            // Already confirmed or in another state
+            // Already paid or in another state
             return mapToResponse(order);
         }
 
-        order.setStatus(OrderStatus.CONFIRMED);
+        order.setStatus(OrderStatus.PAID);
         orderRepository.save(order);
-        log.info("Order {} confirmed after payment", orderId);
+        log.info("Order {} marked as PAID after payment", orderId);
 
         sendOrderEvent(order, "PAYMENT_SUCCESSFUL");
 
-        // Initiate delivery
-        try {
-            DeliveryRequest deliveryRequest = DeliveryRequest.builder()
-                    .orderId(order.getId())
-                    .restaurantId(order.getRestaurantId())
-                    .deliveryAddress(order.getDeliveryAddress())
-                    .build();
-            DeliveryResponse deliveryResponse = deliveryServiceClient.assignDelivery(deliveryRequest);
-            log.info("Delivery initiated for order: {} with status: {}", orderId, deliveryResponse.getStatus());
-        } catch (Exception e) {
-            log.error("Failed to initiate delivery for order {}: {}", orderId, e.getMessage());
-        }
-
         return mapToResponse(order);
     }
+
+    private static final java.util.Map<OrderStatus, java.util.Set<OrderStatus>> ALLOWED_TRANSITIONS = java.util.Map.of(
+            OrderStatus.CREATED, java.util.Set.of(OrderStatus.PAID, OrderStatus.CANCELLED),
+            OrderStatus.PAID, java.util.Set.of(OrderStatus.CONFIRMED, OrderStatus.CANCELLED),
+            OrderStatus.CONFIRMED, java.util.Set.of(OrderStatus.PREPARING, OrderStatus.CANCELLED),
+            OrderStatus.PREPARING, java.util.Set.of(OrderStatus.READY_FOR_PICKUP, OrderStatus.CANCELLED),
+            OrderStatus.READY_FOR_PICKUP, java.util.Set.of(OrderStatus.OUT_FOR_DELIVERY),
+            OrderStatus.OUT_FOR_DELIVERY, java.util.Set.of(OrderStatus.DELIVERED),
+            OrderStatus.DELIVERED, java.util.Set.of(),
+            OrderStatus.CANCELLED, java.util.Set.of()
+    );
 
     @Transactional
     public OrderResponse updateOrderStatus(Long orderId, OrderStatus newStatus) {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new OrderNotFoundException("Order not found with id: " + orderId));
+
+        // Validate status transition
+        java.util.Set<OrderStatus> allowed = ALLOWED_TRANSITIONS.getOrDefault(order.getStatus(), java.util.Set.of());
+        if (!allowed.contains(newStatus)) {
+            throw new IllegalStateException(
+                    "Cannot transition from " + order.getStatus() + " to " + newStatus);
+        }
 
         order.setStatus(newStatus);
         Order updatedOrder = orderRepository.save(order);
@@ -155,6 +166,21 @@ public class OrderService {
             sendOrderEvent(updatedOrder, "ORDER_DELIVERED");
         }
 
+        // When restaurant marks order as READY_FOR_PICKUP, create delivery record
+        if (newStatus == OrderStatus.READY_FOR_PICKUP) {
+            try {
+                DeliveryRequest deliveryRequest = DeliveryRequest.builder()
+                        .orderId(order.getId())
+                        .restaurantId(order.getRestaurantId())
+                        .deliveryAddress(order.getDeliveryAddress())
+                        .build();
+                DeliveryResponse deliveryResponse = deliveryServiceClient.assignDelivery(deliveryRequest);
+                log.info("Delivery created for order: {} with status: {}", orderId, deliveryResponse.getStatus());
+            } catch (Exception e) {
+                log.error("Failed to create delivery for order {}: {}", orderId, e.getMessage());
+            }
+        }
+
         return mapToResponse(updatedOrder);
     }
 
@@ -163,7 +189,8 @@ public class OrderService {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new OrderNotFoundException("Order not found with id: " + orderId));
 
-        if (order.getStatus() == OrderStatus.OUT_FOR_DELIVERY || order.getStatus() == OrderStatus.DELIVERED) {
+        java.util.Set<OrderStatus> allowed = ALLOWED_TRANSITIONS.getOrDefault(order.getStatus(), java.util.Set.of());
+        if (!allowed.contains(OrderStatus.CANCELLED)) {
             throw new IllegalStateException("Cannot cancel order in current status: " + order.getStatus());
         }
 

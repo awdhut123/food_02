@@ -59,4 +59,18 @@ public class PaymentController {
         log.info("Get all payments");
         return ResponseEntity.ok(paymentService.getAllPayments());
     }
+
+    @PostMapping("/webhook")
+    public ResponseEntity<String> handleStripeWebhook(
+            @RequestBody String payload,
+            @RequestHeader(value = "Stripe-Signature", required = false) String sigHeader) {
+        log.info("Received Stripe webhook");
+        try {
+            paymentService.handleWebhook(payload, sigHeader);
+            return ResponseEntity.ok("Webhook processed");
+        } catch (Exception e) {
+            log.error("Webhook processing failed: {}", e.getMessage());
+            return ResponseEntity.badRequest().body("Webhook error: " + e.getMessage());
+        }
+    }
 }

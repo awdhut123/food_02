@@ -18,6 +18,10 @@ public class DeliveryResponse {
     private String agentName;
     private Long restaurantId;
     private String deliveryAddress;
+    private Double restaurantLatitude;
+    private Double restaurantLongitude;
+    private Double customerLatitude;
+    private Double customerLongitude;
     private String status;
     private LocalDateTime pickupTime;
     private LocalDateTime deliveryTime;

@@ -14,4 +14,8 @@ public class DeliveryRequest {
     private Long restaurantId;
     private String deliveryAddress;
     private String customerPhone;
+    private Double restaurantLatitude;
+    private Double restaurantLongitude;
+    private Double customerLatitude;
+    private Double customerLongitude;
 }

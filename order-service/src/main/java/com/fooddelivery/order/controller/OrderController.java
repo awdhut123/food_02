@@ -58,6 +58,13 @@ public class OrderController {
         return ResponseEntity.ok(response);
     }
 
+    @GetMapping("/restaurant/{restaurantId}")
+    public ResponseEntity<List<OrderResponse>> getOrdersByRestaurant(@PathVariable Long restaurantId) {
+        log.info("Get orders for restaurant: {}", restaurantId);
+        List<OrderResponse> response = orderService.getOrdersByRestaurantId(restaurantId);
+        return ResponseEntity.ok(response);
+    }
+
     @PutMapping("/{id}/confirm")
     public ResponseEntity<OrderResponse> confirmOrder(@PathVariable Long id) {
         log.info("Confirm order: {}", id);

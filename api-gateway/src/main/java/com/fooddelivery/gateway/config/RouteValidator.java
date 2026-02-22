@@ -15,6 +15,7 @@ public class RouteValidator {
             "/api/restaurants",
             "/api/restaurants/",
             "/api/payments/verify",
+            "/api/payments/webhook",
             "/api/orders/confirm",
             "/eureka"
     );

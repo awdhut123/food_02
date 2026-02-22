@@ -56,6 +56,11 @@ export const restaurantAPI = {
     api.put(`/restaurants/${restaurantId}/menu/${itemId}`, data),
   deleteMenuItem: (restaurantId, itemId) => 
     api.delete(`/restaurants/${restaurantId}/menu/${itemId}`),
+  getAllMenuItems: (id) => api.get(`/restaurants/${id}/menu/all`),
+  uploadMenuItemImage: (restaurantId, itemId, formData) =>
+    api.post(`/restaurants/${restaurantId}/menu/${itemId}/image`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }),
   search: (query) => api.get(`/restaurants/search?query=${query}`),
 };
 

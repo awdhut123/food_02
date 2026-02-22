@@ -8,11 +8,19 @@ import com.fooddelivery.restaurant.repository.MenuItemRepository;
 import com.fooddelivery.restaurant.repository.RestaurantRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.util.Collections;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
@@ -22,6 +30,9 @@ public class RestaurantService {
 
     private final RestaurantRepository restaurantRepository;
     private final MenuItemRepository menuItemRepository;
+
+    @Value("${app.upload.dir:uploads/menu-images}")
+    private String uploadDir;
 
     @Transactional
     public RestaurantResponse createRestaurant(RestaurantRequest request) {
@@ -97,11 +108,19 @@ public class RestaurantService {
         log.info("Restaurant deleted (soft): {}", id);
     }
 
+    private void validateOwner(Restaurant restaurant, Long userId) {
+        if (userId != null && restaurant.getOwnerId() != null
+                && !restaurant.getOwnerId().equals(userId)) {
+            throw new IllegalStateException("You are not the owner of this restaurant");
+        }
+    }
+
     // Menu Item operations
     @Transactional
-    public MenuItemResponse addMenuItem(Long restaurantId, MenuItemRequest request) {
+    public MenuItemResponse addMenuItem(Long restaurantId, MenuItemRequest request, Long userId) {
         Restaurant restaurant = restaurantRepository.findById(restaurantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Restaurant not found with id: " + restaurantId));
+        validateOwner(restaurant, userId);
 
         MenuItem menuItem = MenuItem.builder()
                 .name(request.getName())
@@ -125,6 +144,15 @@ public class RestaurantService {
                 .collect(Collectors.toList());
     }
 
+    public List<MenuItemResponse> getAllMenuItems(Long restaurantId, Long userId) {
+        Restaurant restaurant = restaurantRepository.findById(restaurantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Restaurant not found with id: " + restaurantId));
+        validateOwner(restaurant, userId);
+        return menuItemRepository.findByRestaurantId(restaurantId).stream()
+                .map(this::mapToMenuItemResponse)
+                .collect(Collectors.toList());
+    }
+
     public MenuItemResponse getMenuItemById(Long itemId) {
         MenuItem menuItem = menuItemRepository.findById(itemId)
                 .orElseThrow(() -> new ResourceNotFoundException("Menu item not found with id: " + itemId));
@@ -132,13 +160,14 @@ public class RestaurantService {
     }
 
     @Transactional
-    public MenuItemResponse updateMenuItem(Long restaurantId, Long itemId, MenuItemRequest request) {
+    public MenuItemResponse updateMenuItem(Long restaurantId, Long itemId, MenuItemRequest request, Long userId) {
         MenuItem menuItem = menuItemRepository.findById(itemId)
                 .orElseThrow(() -> new ResourceNotFoundException("Menu item not found with id: " + itemId));
 
         if (!menuItem.getRestaurant().getId().equals(restaurantId)) {
             throw new ResourceNotFoundException("Menu item does not belong to restaurant");
         }
+        validateOwner(menuItem.getRestaurant(), userId);
 
         if (request.getName() != null) menuItem.setName(request.getName());
         if (request.getDescription() != null) menuItem.setDescription(request.getDescription());
@@ -154,17 +183,55 @@ public class RestaurantService {
     }
 
     @Transactional
-    public void deleteMenuItem(Long restaurantId, Long itemId) {
+    public void deleteMenuItem(Long restaurantId, Long itemId, Long userId) {
         MenuItem menuItem = menuItemRepository.findById(itemId)
                 .orElseThrow(() -> new ResourceNotFoundException("Menu item not found with id: " + itemId));
 
         if (!menuItem.getRestaurant().getId().equals(restaurantId)) {
             throw new ResourceNotFoundException("Menu item does not belong to restaurant");
         }
+        validateOwner(menuItem.getRestaurant(), userId);
 
         menuItem.setIsAvailable(false);
         menuItemRepository.save(menuItem);
         log.info("Menu item deleted (soft): {}", itemId);
+    }
+
+    @Transactional
+    public MenuItemResponse uploadMenuItemImage(Long restaurantId, Long itemId, MultipartFile file, Long userId) {
+        MenuItem menuItem = menuItemRepository.findById(itemId)
+                .orElseThrow(() -> new ResourceNotFoundException("Menu item not found with id: " + itemId));
+
+        if (!menuItem.getRestaurant().getId().equals(restaurantId)) {
+            throw new ResourceNotFoundException("Menu item does not belong to restaurant");
+        }
+        validateOwner(menuItem.getRestaurant(), userId);
+
+        try {
+            Path uploadPath = Paths.get(uploadDir);
+            if (!Files.exists(uploadPath)) {
+                Files.createDirectories(uploadPath);
+            }
+
+            String originalFilename = file.getOriginalFilename();
+            String extension = originalFilename != null && originalFilename.contains(".")
+                    ? originalFilename.substring(originalFilename.lastIndexOf("."))
+                    : ".jpg";
+            String filename = UUID.randomUUID() + extension;
+
+            Path filePath = uploadPath.resolve(filename);
+            Files.copy(file.getInputStream(), filePath, StandardCopyOption.REPLACE_EXISTING);
+
+            String imageUrl = "/uploads/menu-images/" + filename;
+            menuItem.setImageUrl(imageUrl);
+            menuItemRepository.save(menuItem);
+            log.info("Image uploaded for menu item {}: {}", itemId, imageUrl);
+
+            return mapToMenuItemResponse(menuItem);
+        } catch (IOException e) {
+            log.error("Failed to upload image: {}", e.getMessage());
+            throw new RuntimeException("Failed to upload image: " + e.getMessage());
+        }
     }
 
     private RestaurantResponse mapToResponse(Restaurant restaurant) {

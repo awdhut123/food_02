@@ -46,7 +46,7 @@ const OrderTracking = () => {
   };
 
   const getStatusStep = (status) => {
-    const steps = ['CREATED', 'CONFIRMED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED'];
+    const steps = ['CREATED', 'PAID', 'CONFIRMED', 'PREPARING', 'READY_FOR_PICKUP', 'OUT_FOR_DELIVERY', 'DELIVERED'];
     return steps.indexOf(status);
   };
 
@@ -83,20 +83,20 @@ const OrderTracking = () => {
         {!isCancelled && (
           <div className="mb-8">
             <div className="flex justify-between items-center">
-              {['Created', 'Confirmed', 'Preparing', 'Out for Delivery', 'Delivered'].map((step, index) => (
+              {['Placed', 'Paid', 'Confirmed', 'Preparing', 'Ready', 'On the Way', 'Delivered'].map((step, index) => (
                 <div key={step} className="flex flex-col items-center flex-1">
-                  <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
+                  <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs ${
                     index <= currentStep ? 'bg-primary text-white' : 'bg-gray-200'
                   }`}>
                     {index <= currentStep ? '✓' : index + 1}
                   </div>
-                  <span className="text-xs mt-2 text-center">{step}</span>
+                  <span className="text-xs mt-2 text-center leading-tight">{step}</span>
                 </div>
               ))}
             </div>
             <div className="flex mt-2">
-              {[0, 1, 2, 3].map((i) => (
-                <div key={i} className={`flex-1 h-1 ${
+              {[0, 1, 2, 3, 4, 5].map((i) => (
+                <div key={i} className={`flex-1 h-1 mx-0.5 rounded ${
                   i < currentStep ? 'bg-primary' : 'bg-gray-200'
                 }`} />
               ))}
@@ -143,7 +143,7 @@ const OrderTracking = () => {
         )}
       </div>
 
-      {!isCancelled && currentStep < 2 && (
+      {!isCancelled && currentStep < 3 && (
         <button
           onClick={handleCancelOrder}
           className="mt-6 w-full py-3 bg-red-500 text-white rounded-lg hover:bg-red-600"

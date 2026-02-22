@@ -6,8 +6,10 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -76,9 +78,10 @@ public class RestaurantController {
     @PostMapping("/{restaurantId}/menu")
     public ResponseEntity<MenuItemResponse> addMenuItem(
             @PathVariable Long restaurantId,
+            @RequestHeader(value = "X-User-Id", required = false) Long userId,
             @Valid @RequestBody MenuItemRequest request) {
-        log.info("Add menu item to restaurant: {}", restaurantId);
-        MenuItemResponse response = restaurantService.addMenuItem(restaurantId, request);
+        log.info("Add menu item to restaurant: {} by user: {}", restaurantId, userId);
+        MenuItemResponse response = restaurantService.addMenuItem(restaurantId, request, userId);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
@@ -86,6 +89,15 @@ public class RestaurantController {
     public ResponseEntity<List<MenuItemResponse>> getMenuItems(@PathVariable Long restaurantId) {
         log.info("Get menu items for restaurant: {}", restaurantId);
         List<MenuItemResponse> response = restaurantService.getMenuItems(restaurantId);
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/{restaurantId}/menu/all")
+    public ResponseEntity<List<MenuItemResponse>> getAllMenuItems(
+            @PathVariable Long restaurantId,
+            @RequestHeader(value = "X-User-Id", required = false) Long userId) {
+        log.info("Get all menu items (including unavailable) for restaurant: {}", restaurantId);
+        List<MenuItemResponse> response = restaurantService.getAllMenuItems(restaurantId, userId);
         return ResponseEntity.ok(response);
     }
 
@@ -102,18 +114,31 @@ public class RestaurantController {
     public ResponseEntity<MenuItemResponse> updateMenuItem(
             @PathVariable Long restaurantId,
             @PathVariable Long itemId,
+            @RequestHeader(value = "X-User-Id", required = false) Long userId,
             @RequestBody MenuItemRequest request) {
-        log.info("Update menu item: {} in restaurant: {}", itemId, restaurantId);
-        MenuItemResponse response = restaurantService.updateMenuItem(restaurantId, itemId, request);
+        log.info("Update menu item: {} in restaurant: {} by user: {}", itemId, restaurantId, userId);
+        MenuItemResponse response = restaurantService.updateMenuItem(restaurantId, itemId, request, userId);
         return ResponseEntity.ok(response);
     }
 
     @DeleteMapping("/{restaurantId}/menu/{itemId}")
     public ResponseEntity<Void> deleteMenuItem(
             @PathVariable Long restaurantId,
-            @PathVariable Long itemId) {
-        log.info("Delete menu item: {} from restaurant: {}", itemId, restaurantId);
-        restaurantService.deleteMenuItem(restaurantId, itemId);
+            @PathVariable Long itemId,
+            @RequestHeader(value = "X-User-Id", required = false) Long userId) {
+        log.info("Delete menu item: {} from restaurant: {} by user: {}", itemId, restaurantId, userId);
+        restaurantService.deleteMenuItem(restaurantId, itemId, userId);
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping(value = "/{restaurantId}/menu/{itemId}/image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<MenuItemResponse> uploadMenuItemImage(
+            @PathVariable Long restaurantId,
+            @PathVariable Long itemId,
+            @RequestHeader(value = "X-User-Id", required = false) Long userId,
+            @RequestParam("file") MultipartFile file) {
+        log.info("Upload image for menu item: {} in restaurant: {}", itemId, restaurantId);
+        MenuItemResponse response = restaurantService.uploadMenuItemImage(restaurantId, itemId, file, userId);
+        return ResponseEntity.ok(response);
     }
 }

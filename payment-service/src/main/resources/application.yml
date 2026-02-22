@@ -34,6 +34,8 @@ eureka:
 stripe:
   secret:
     key: REPLACE_WITH_YOUR_SECRET_KEY
+  webhook:
+    secret: REPLACE_WITH_YOUR_WEBHOOK_SECRET
 
 management:
   endpoints:
